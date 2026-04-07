@@ -90,6 +90,13 @@ async def websocket_endpoint(websocket: WebSocket, session_id: int):
                         print(f"WS ERROR retrieving history: {str(e)}")
                         break
 
+                    # Inform user that AI is thinking
+                    await websocket.send_json({
+                        "status": "processing",
+                        "message": "Agent is thinking...",
+                        "attempt": refinement_attempts
+                    })
+
                     # 3. Call Gemini
                     try:
                         print(f"WS: Calling Gemini for session {session.id} (Attempt {refinement_attempts})...")

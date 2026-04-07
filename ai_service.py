@@ -38,7 +38,8 @@ STRICT CONSTRAINTS:
    - Assign a `critical_score` (0-100) based on how well it meets the user requirements and UI/UX best practices.
    - Provide detailed `analysis_feedback` if the score is below 100.
 5. If you need more information from the user before proceeding, set `needs_interrupt` to True and provide an `interrupt_question`.
-6. Maintain a professional, modern, and dark-themed aesthetic unless otherwise specified.
+6. MANDATORY INTERACTION: After generating the initial `html_artifact`, you MUST set `needs_interrupt` to True at least once to ask for user feedback before entering the `is_review_phase`.
+7. Maintain a professional, modern, and dark-themed aesthetic unless otherwise specified.
 """
 
 async def generate_artifact(history: List[dict], refinement_feedback: Optional[str] = None) -> AIResponse:

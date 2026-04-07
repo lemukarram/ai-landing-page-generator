@@ -38,9 +38,10 @@ function handleServerMessage(data) {
         return;
     }
 
-    // 2. Handle refinement status updates
-    if (data.status === 'refining') {
-        addLog('Critic', data.message, 'log-critic');
+    // 2. Handle refinement and processing status updates
+    if (data.status === 'refining' || data.status === 'processing') {
+        const logClass = data.status === 'refining' ? 'log-critic' : 'log-status';
+        addLog('System', data.message, logClass);
         return;
     }
 
@@ -63,7 +64,7 @@ function handleServerMessage(data) {
     }
 
     if (data.needs_interrupt) {
-        addLog('Agent', data.interrupt_question, 'log-status');
+        addLog('Question', data.interrupt_question, 'text-primary fw-bold');
     }
 }
 
