@@ -1,3 +1,12 @@
+// Global error handler for UI visibility
+window.onerror = function(msg, url, lineNo, columnNo, error) {
+    addLog('JS Error', `${msg} at ${lineNo}:${columnNo}`, 'log-feedback');
+    return false;
+};
+window.onunhandledrejection = function(event) {
+    addLog('JS Promise Error', event.reason, 'log-feedback');
+};
+
 // Generate a random session ID for this instance
 const sessionId = Math.floor(Math.random() * 100000);
 const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -8,11 +17,19 @@ const logsContainer = document.getElementById('agent-logs');
 const previewIframe = document.getElementById('preview-iframe');
 const promptInput = document.getElementById('user-prompt');
 const sendBtn = document.getElementById('send-btn');
+const iframeLoader = document.getElementById('iframe-loader');
+const buildingText = iframeLoader.querySelector('.building-text');
+
+let isDisconnected = false;
+let currentSpinner = null;
 
 function connect() {
+    console.log("Attempting WebSocket connection to:", wsUrl);
     socket = new WebSocket(wsUrl);
 
     socket.onopen = () => {
+        isDisconnected = false;
+        console.log("WebSocket connected.");
         addLog('System', 'Connected to backend.', 'log-status');
     };
 
@@ -21,42 +38,68 @@ function connect() {
         handleServerMessage(data);
     };
 
-    socket.onclose = () => {
-        addLog('System', 'Disconnected. Retrying...', 'log-feedback');
+    socket.onclose = (event) => {
+        console.warn("WebSocket closed:", event);
+        if (!isDisconnected) {
+            addLog('System', 'Disconnected. Retrying...', 'log-feedback');
+            isDisconnected = true;
+        }
         setTimeout(connect, 3000);
     };
 
     socket.onerror = (err) => {
         console.error('WebSocket Error:', err);
+        addLog('System', 'WebSocket Error. Check console.', 'log-feedback');
     };
 }
 
-function handleServerMessage(data) {
-    // 1. Handle errors
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+async function handleServerMessage(data) {
     if (data.error) {
+        stopCurrentSpinner();
         addLog('Error', data.error, 'log-feedback');
+        hideIframeLoader();
         return;
     }
 
-    // 2. Handle refinement and processing status updates
-    if (data.status === 'refining' || data.status === 'processing') {
-        const logClass = data.status === 'refining' ? 'log-critic' : 'log-status';
-        addLog('System', data.message, logClass);
+    if (data.status === 'processing') {
+        showIframeLoader('Analyzing Request...');
+        stopCurrentSpinner();
+        currentSpinner = addLog('System', data.message, 'log-status', true);
         return;
     }
 
-    // 3. Handle standard AI response
+    if (data.status === 'refining') {
+        showIframeLoader('Refining Design...');
+        stopCurrentSpinner();
+        currentSpinner = addLog('System', data.message, 'log-critic', true);
+        return;
+    }
+
     if (data.thought) {
+        stopCurrentSpinner();
+        showIframeLoader('Planning Architecture...');
+        currentSpinner = addLog('Thought', 'Structuring components...', 'log-thought', true);
+        await sleep(1500);
+        
+        stopCurrentSpinner();
+        currentSpinner = addLog('Thought', 'Applying styles...', 'log-thought', true);
+        await sleep(1500);
+        
+        stopCurrentSpinner();
         addLog('Thought', data.thought, 'log-thought');
     }
 
     if (data.html_artifact) {
+        showIframeLoader('Rendering Interface...');
+        await sleep(1500);
         updatePreview(data.html_artifact);
+        hideIframeLoader();
         addLog('System', `Artifact updated (Attempt ${data.attempt_count}/2)`, 'log-status');
     }
 
     if (data.is_review_phase) {
-        const scoreClass = data.critical_score >= 80 ? 'bg-success' : (data.critical_score >= 50 ? 'bg-warning' : 'bg-danger');
         addLog('Critic', `Evaluation Complete. Score: ${data.critical_score}/100`, 'log-critic');
         if (data.analysis_feedback) {
             addLog('Feedback', data.analysis_feedback, 'log-feedback');
@@ -68,10 +111,34 @@ function handleServerMessage(data) {
     }
 }
 
-function addLog(role, message, className) {
+function showIframeLoader(text) {
+    iframeLoader.style.display = 'flex';
+    buildingText.textContent = text;
+}
+
+function hideIframeLoader() {
+    iframeLoader.style.display = 'none';
+}
+
+function stopCurrentSpinner() {
+    if (currentSpinner) {
+        const spinner = currentSpinner.querySelector('.spinner-border');
+        if (spinner) spinner.remove();
+        currentSpinner = null;
+    }
+}
+
+function addLog(role, message, className, showSpinner = false) {
     const entry = document.createElement('div');
     entry.className = 'log-entry';
     
+    if (showSpinner) {
+        const spinner = document.createElement('span');
+        spinner.className = 'spinner-border spinner-border-sm text-info';
+        spinner.setAttribute('role', 'status');
+        entry.appendChild(spinner);
+    }
+
     const roleSpan = document.createElement('span');
     roleSpan.className = className;
     roleSpan.textContent = `${role}: `;
@@ -82,8 +149,8 @@ function addLog(role, message, className) {
     entry.appendChild(textNode);
     logsContainer.appendChild(entry);
     
-    // Auto-scroll to bottom
     logsContainer.scrollTop = logsContainer.scrollHeight;
+    return entry;
 }
 
 function updatePreview(html) {
@@ -94,16 +161,25 @@ function updatePreview(html) {
 }
 
 function sendPrompt() {
+    console.log("Send button clicked.");
     const prompt = promptInput.value.trim();
-    if (prompt && socket.readyState === WebSocket.OPEN) {
-        addLog('You', prompt, 'log-user');
-        socket.send(prompt);
-        promptInput.value = '';
+    if (!prompt) {
+        console.warn("Empty prompt.");
+        return;
     }
+    if (socket.readyState !== WebSocket.OPEN) {
+        console.error("Socket not open. State:", socket.readyState);
+        addLog('System', 'Connection not ready. Please wait...', 'log-feedback');
+        return;
+    }
+
+    stopCurrentSpinner();
+    addLog('You', prompt, 'log-user');
+    socket.send(prompt);
+    promptInput.value = '';
 }
 
 sendBtn.addEventListener('click', sendPrompt);
-
 promptInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
@@ -111,5 +187,4 @@ promptInput.addEventListener('keydown', (e) => {
     }
 });
 
-// Initialize connection
 connect();

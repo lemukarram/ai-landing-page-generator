@@ -27,6 +27,7 @@
             height: 100%;
             padding: 0;
             background-color: #fff;
+            position: relative;
         }
         #agent-logs {
             flex-grow: 1;
@@ -35,10 +36,36 @@
             font-family: 'Courier New', Courier, monospace;
             font-size: 0.9rem;
         }
+        /* Loading Styles */
+        .spinner-border-sm {
+            margin-right: 8px;
+        }
+        #iframe-loader {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(18, 18, 18, 0.8);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            color: #4fc3f7;
+        }
+        .building-text {
+            margin-top: 15px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
         .log-entry {
             margin-bottom: 15px;
             padding-bottom: 10px;
             border-bottom: 1px solid #2a2a2a;
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
         }
         .log-thought { color: #888; }
         .log-critic { color: #ffca28; font-weight: bold; }
@@ -90,6 +117,10 @@
 
             <!-- Right Pane: Artifact Canvas -->
             <div class="col-md-8 right-pane">
+                <div id="iframe-loader">
+                    <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;" role="status"></div>
+                    <div class="building-text">Building Site Architecture...</div>
+                </div>
                 <iframe id="preview-iframe" title="Artifact Preview"></iframe>
             </div>
         </div>
