@@ -1,0 +1,62 @@
+iGate SiteBuilder - Application Flow Documentation
+===============================================
+
+1. INITIALIZATION & SETUP
+-------------------------
+- The application starts using Docker Compose, spinning up a PostgreSQL database and a FastAPI web server.
+- The PostgreSQL database initializes the schema for Sessions and Messages, serving as the persistent memory for AI contexts.
+- The FastAPI server loads environment variables (Gemini API Key, Critical Score Threshold).
+
+2. USER INTERACTION (FRONTEND)
+------------------------------
+- User opens the landing page (index.html), which features a split-pane layout.
+- The JavaScript (app.js) establishes a WebSocket connection to the backend (/ws/{session_id}).
+- User enters a prompt (e.g., "Build a landing page for a coffee shop") and hits "Send".
+
+3. MESSAGE HANDLING (BACKEND)
+-----------------------------
+- FastAPI receives the prompt via WebSocket.
+- The prompt is saved to the PostgreSQL database as a 'user' message.
+- The backend retrieves the entire conversation history for that session to maintain full context.
+
+4. AI GENERATION (GEMINI SDK)
+-----------------------------
+- The backend calls the `ai_service.py`, sending the full history to the Gemini API (gemini-2.5-flash).
+- The system prompt instructs Gemini to act as an Expert UI/UX Developer and a strict QA Critic.
+- Gemini returns a structured JSON response containing:
+    * thought: The AI's reasoning.
+    * html_artifact: The generated Bootstrap 5 HTML code.
+    * is_review_phase: Whether the AI is now evaluating its own work.
+    * critical_score: A self-assigned score (0-100).
+    * analysis_feedback: What needs improvement (if any).
+    * needs_interrupt / interrupt_question: For human-in-the-loop scenarios.
+
+5. STREAMING & UPDATES
+----------------------
+- The backend streams the AI's thoughts and the HTML artifact back to the frontend via WebSocket.
+- The Left Pane (Agent Dashboard) updates with the AI's reasoning and status logs.
+- The Right Pane (Artifact Canvas) updates the <iframe> with the new `html_artifact`.
+
+6. THE CRITIC LOOP (SELF-CORRECTION)
+------------------------------------
+- If `is_review_phase` is True:
+    * The backend compares `critical_score` against the `CRITICAL_SCORE_THRESHOLD` (e.g., 50).
+    * IF SCORE < THRESHOLD (and attempts < 2):
+        a. The backend logs the low score and "Analysis Feedback".
+        b. It automatically triggers a NEW call to Gemini, providing the feedback as a correction directive.
+        c. The process repeats (up to 2 refinement attempts).
+    * IF SCORE >= THRESHOLD (or max attempts reached):
+        a. The loop terminates.
+        b. The final version is presented as the finished product.
+
+7. HUMAN-IN-THE-LOOP (OPTIONAL)
+-------------------------------
+- If `needs_interrupt` is True:
+    * The backend sends the `interrupt_question` to the frontend.
+    * The UI pauses and waits for user input.
+    * Once the user responds, the cycle resumes from Step 3.
+
+8. COMPLETION
+-------------
+- The final, high-quality landing page is rendered in the iframe.
+- All steps of the "thought process" and "critic cycles" remain visible in the Agent Logs for transparency.

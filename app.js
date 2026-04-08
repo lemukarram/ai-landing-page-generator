@@ -49,8 +49,30 @@ function connect() {
 
     socket.onerror = (err) => {
         console.error('WebSocket Error:', err);
-        addLog('System', 'WebSocket Error. Check console.', 'log-feedback');
+        if (!isDisconnected) {
+            addLog('System', 'WebSocket Error. Check console.', 'log-feedback');
+            isDisconnected = true;
+        }
     };
+}
+
+function downloadArtifact() {
+    const htmlContent = previewIframe.contentDocument.documentElement.outerHTML;
+    if (!htmlContent || htmlContent === '<html><head></head><body></body></html>') {
+        alert("No artifact to download yet!");
+        return;
+    }
+    
+    const blob = new Blob([htmlContent], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `landing-page-${sessionId}.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    addLog('System', 'Artifact downloaded successfully.', 'log-status');
 }
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -96,6 +118,10 @@ async function handleServerMessage(data) {
         await sleep(1500);
         updatePreview(data.html_artifact);
         hideIframeLoader();
+        const downloadBtn = document.getElementById('download-btn');
+        if (downloadBtn) {
+            downloadBtn.style.display = 'block';
+        }
         addLog('System', `Artifact updated (Attempt ${data.attempt_count}/2)`, 'log-status');
     }
 
@@ -180,6 +206,10 @@ function sendPrompt() {
 }
 
 sendBtn.addEventListener('click', sendPrompt);
+const downloadBtn = document.getElementById('download-btn');
+if (downloadBtn) {
+    downloadBtn.addEventListener('click', downloadArtifact);
+}
 promptInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();

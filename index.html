@@ -83,6 +83,14 @@
             height: 100%;
             border: none;
         }
+        #download-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            display: none; /* Hidden until artifact exists */
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
         .score-badge {
             font-size: 0.8rem;
             padding: 3px 8px;
@@ -117,6 +125,9 @@
 
             <!-- Right Pane: Artifact Canvas -->
             <div class="col-md-8 right-pane">
+                <button id="download-btn" class="btn btn-success btn-sm">
+                    <i class="bi bi-download"></i> Download HTML
+                </button>
                 <div id="iframe-loader">
                     <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;" role="status"></div>
                     <div class="building-text">Building Site Architecture...</div>

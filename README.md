@@ -59,6 +59,29 @@ The application will be available at: **[http://localhost:8000](http://localhost
 
 ---
 
+## 🧪 Unit Testing
+
+This project includes a suite of unit tests to ensure the reliability of the database operations and AI response models.
+
+### How to Run Tests
+1. **Local Environment:**
+   If you have a Python environment set up locally:
+   ```bash
+   pip install -r requirements.txt
+   pytest
+   ```
+2. **Inside Docker:**
+   You can also run tests inside the running `web` container:
+   ```bash
+   docker-compose exec web pytest
+   ```
+
+The tests cover:
+- **CRUD Operations:** Validating session creation, message persistence, and history retrieval.
+- **AI Service:** Ensuring the `AIResponse` Pydantic model correctly validates and coerces data from the Gemini API.
+
+---
+
 ## 🚀 How to Use
 
 1. **Submit a Prompt:** Enter a description of the landing page you want (e.g., *"Build a dark-themed landing page for a Jeddah-based tech consultancy called ABC Online"*).
